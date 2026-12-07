@@ -13,6 +13,13 @@ This repo also serves as an updated version of the original `neofetch` since the
 * Method 3: `P="$HOME/.local/bin/neowofetch" && curl -L nf.hydev.org -o "$P" && chmod +x "$P"`
 * Method 4: Run without install `bash <(curl -sL nf.hydev.org)`
 
+Run it now, within your browser:
+
+[![Run updated Neofetch on env.now][env-now-badge]][env-now-neofetch]
+
+[env-now-badge]: https://env.now/badges/run-now.svg
+[env-now-neofetch]: https://env.now/bash/gh/hykilpikonna/hyfetch?entrypoint=neofetch
+
 
 ## Installation
 
