@@ -36,7 +36,7 @@ use hyfetch::color_profile::{AssignLightness, ColorProfile};
 use hyfetch::presets::{Preset};
 use hyfetch::{pride_month, printc};
 use hyfetch::types::{AnsiMode, Backend, TerminalTheme};
-use hyfetch::utils::{get_cache_path, input};
+use hyfetch::utils::{get_cache_path, input, DrainStdinOnDrop};
 use hyfetch::font_logo::get_font_logo;
 use indexmap::{IndexMap, IndexSet};
 use itertools::Itertools as _;
@@ -52,6 +52,10 @@ use tracing::debug;
 pub use hyfetch::ascii::get_random_alignment;
 
 fn main() -> Result<()> {
+    // Eat late terminal responses (e.g. OSC color query replies) on every exit
+    // path so they don't get typed into the shell after hyfetch finishes.
+    let _drain_stdin = DrainStdinOnDrop;
+
     add_pkg_path().expect("failed to add pkg path");
 
     #[cfg(windows)]

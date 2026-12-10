@@ -1,8 +1,9 @@
-use std::io::Write as _;
+use std::io::{IsTerminal as _, Write as _};
 #[cfg(unix)]
 use std::os::unix::process::ExitStatusExt as _;
 use std::path::{Path, PathBuf};
 use std::process::{ExitStatus, Output};
+use std::time::{Duration, Instant};
 use std::{env, fs, io};
 
 use anyhow::{anyhow, Context as _, Result};
@@ -44,6 +45,40 @@ where
         .next()
         .unwrap_or_else(|| Ok(String::new()))
         .context("failed to read line from stdin")
+}
+
+/// Eats all pending terminal input.
+///
+/// Terminal color queries (OSC 10/11) can time out before the terminal sends
+/// its response. That response then stays in the input buffer and the shell
+/// echoes it as if it was typed. Draining the input before exiting makes sure
+/// hyfetch consumes the response instead of leaking it to the shell.
+pub fn drain_stdin() {
+    if !io::stdin().is_terminal() {
+        return;
+    }
+
+    // Keep eating until the terminal stays quiet for a short moment, so
+    // responses that are still in flight are consumed as well. The deadline
+    // prevents a terminal that continuously sends data from blocking exit.
+    let deadline = Instant::now() + Duration::from_millis(100);
+    while Instant::now() < deadline {
+        match crossterm::event::poll(Duration::from_millis(10)) {
+            Ok(true) => {
+                let _ = crossterm::event::read();
+            }
+            _ => break,
+        }
+    }
+}
+
+/// Drains pending terminal input when dropped, covering all exit paths.
+pub struct DrainStdinOnDrop;
+
+impl Drop for DrainStdinOnDrop {
+    fn drop(&mut self) {
+        drain_stdin();
+    }
 }
 
 /// Finds a command in `PATH`.

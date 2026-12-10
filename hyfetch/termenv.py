@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import atexit
 import os
 import platform
 import sys
@@ -170,3 +171,47 @@ def get_background_color() -> RGB | None:
         return None
 
 
+def drain_stdin() -> None:
+    """
+    Eat all pending terminal input.
+
+    Terminal color queries (OSC 10/11) can time out before the terminal sends
+    its response. That response then stays in the input buffer and the shell
+    echoes it as if it was typed. Draining the input before exiting makes sure
+    hyfetch consumes the response instead of leaking it to the shell.
+    """
+    if not hasattr(sys.stdin, 'isatty') or not sys.stdin.isatty():
+        return
+
+    try:
+        import select
+        import termios
+        import time
+        import tty
+    except ImportError:
+        # No termios on Windows
+        return
+
+    fd = sys.stdin.fileno()
+    try:
+        settings = termios.tcgetattr(fd)
+    except Exception:
+        return
+
+    try:
+        # Disable echo while eating, so late responses are not displayed
+        tty.setcbreak(fd)
+
+        # Keep eating until the terminal stays quiet for a short moment, so
+        # responses that are still in flight are consumed as well.
+        deadline = time.monotonic() + 0.1
+        while time.monotonic() < deadline and select.select([fd], [], [], 0.01)[0]:
+            if not os.read(fd, 1024):
+                break
+    except Exception:
+        pass
+    finally:
+        termios.tcsetattr(fd, termios.TCSADRAIN, settings)
+
+
+atexit.register(drain_stdin)
