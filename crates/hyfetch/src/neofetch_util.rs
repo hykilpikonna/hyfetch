@@ -297,6 +297,10 @@ where
 {
     let distro_name: Cow<_> = if let Some(distro) = distro.as_ref() {
         distro.as_ref().into()
+    } else if env::var("XDG_CURRENT_DESKTOP").as_deref() == Ok("Paw:UwU")
+        || env::var("XDG_SESSION_DESKTOP").as_deref() == Ok("paw")
+    {
+        "UwU OS".into()
     } else {
         get_distro_name(backend)
             .context("failed to get distro name")?
